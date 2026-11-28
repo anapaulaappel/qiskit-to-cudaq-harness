@@ -65,8 +65,15 @@ def pval(pv):
     return "1" if pv == 1 else (f"{pv:.3f}" if round(pv * 1000) % 10 == 5 else f"{pv:.2f}")
 
 
+def _flat(text):
+    return " ".join(text.split())
+
+
+TEX_FLAT = _flat(TEX)
+
+
 def check(description, snippet):
-    ok = snippet in TEX
+    ok = _flat(snippet) in TEX_FLAT                   # line breaks and spacing in the LaTeX source do not matter
     results.append(ok)
     print(f"{'OK      ' if ok else 'MISMATCH'} {description}: {snippet}")
 
@@ -135,12 +142,12 @@ g, p, _ = mcnemar(d, full)
 check("binary feedback", f"give the same {pct(k, n)}\\% ($+{g}/-{p}$)")
 
 # ---------------------------------------------------------------- Hard tasks
-for m, name in [(G, "GLM-5.3 Flash"), (C, "Nemotron Cascade 2 30B")]:
+for m, name in [(G, "GLM-5.3 Flash"), (C, "Nemotron Cascade 2 30B-A3B")]:
     for split, tex_label in [("teste_converter_hard", "48 parametric functions"), ("teste_qedc", "27 QED-C kernels")]:
         (k0, n0), (k1, n1), (k2, n2) = [correct(load(m, label, {split})) for label in ["base", "ref", "full"]]
         check(f"hard: {m}/{split}", f"{name} & {tex_label} & {pct(k0, n0)}\\% & {pct(k1, n1)}\\% & "
                                     f"\\textbf{{{pct(k2, n2)}\\%}} [{ci(k2, n2)}]")
-for m, text in [(G, "GLM still translates\n{k} of {n} QED-C kernels"), (C, "Nemotron Cascade 2 30B translates {k} of {n}")]:
+for m, text in [(G, "GLM still translates\n{k} of {n} QED-C kernels"), (C, "Nemotron Cascade 2 30B-A3B translates {k} of {n}")]:
     k, n = correct(load(m, "full_noqiskit", {"teste_qedc"}))
     check(f"QED-C without Qiskit: {m}", text.format(k=k, n=n))
 
@@ -276,5 +283,15 @@ for m, (before, after) in req.items():
                                       pv="1" if pv == 1 else f"{pv:.2f}"))
     ratios.append(tflop(m, after) / tflop(m, before))
 check("A3: compute", f"{ratios[0]:.1f}$\\times$ and {ratios[1]:.1f}$\\times$ the compute")
+
+# ---------------------------------------------------------------- Cascade with the weak (runs-only) gate, 640 tasks
+F, S = load("qwen7_lora", "base640"), load(C, "real_cascade640")
+weak = [t for t in F if F[t]["score"]["status"] != "ok"]
+slipped = sum(F[t]["score"]["status"] == "ok" and not F[t]["score"]["correct"] for t in F)
+acc = (sum(x["score"]["correct"] for x in F.values()) + sum(S[t]["score"]["correct"] for t in weak)) / len(F)
+cost = (sum(2 * 7.6 * (x["input_tokens"] + x["output_tokens"]) for x in F.values()) +
+        sum(2 * 3.0 * (S[t]["input_tokens"] + S[t]["output_tokens"]) for t in weak)) / len(F) / 1000
+check("weak-gate cascade", f"escalates {len(weak)} tasks,\nlets {slipped} wrong kernels through, and reaches "
+                           f"{100 * acc:.1f}\\% at {cost:.1f} TFLOP")
 
 print(f"\n{sum(results)}/{len(results)} checked; mismatches: {len(results) - sum(results)}")
