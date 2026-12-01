@@ -229,7 +229,8 @@ cells = " & ".join("100\\%" if a == b else f"{100 * a / b:.1f}\\%" for a, b in
                    [correct({t: x for t, x in q640.items() if x["split"] == s_}) for s_ in
                     ["teste_tamanho", "teste_estrutura", "teste_estilo"]])
 check("640: Qwen LoRA row", f"Qwen2.5-Coder 7B, LoRA (re-measured) & {100 * k / n:.1f}\\% [{100 * lo:.1f}--{100 * hi:.1f}] "
-                            f"& {cells} & {mean_input_tokens(q640)}")
+                            f"& {cells}\\\\")
+check("640: Qwen LoRA input tokens (text)", f"against {mean_input_tokens(q640)} for the 7B adapter's single attempt")
 for suffix, first_label, harness_label in [("", "base", "full"), ("640", "base640", "full640")]:
     F, S = load("qwen7_lora", first_label), load(C, "real_cascade" + suffix)
     ok = {t: F[t]["score"]["correct"] or (t in S and S[t]["score"]["correct"]) for t in F}
@@ -242,7 +243,7 @@ for suffix, first_label, harness_label in [("", "base", "full"), ("640", "base64
     acc_cell = acc if not suffix else f"\\textbf{{{acc}}}"
     check(f"real cascade {suffix or 60}", f"{label} & {acc_cell} & {cost:.1f} & {100 * rejected / n:.1f}\\%")
     rel = cost / 5.23
-    row = "Cascade: Qwen 7B + LoRA, then harness" + (" (640 tasks)" if suffix else "")
+    row = "Cascade: Qwen 7B + LoRA, then harness" + (" (640)" if suffix else "")
     check(f"cost row cascade {suffix or 60}", f"{row} & 7.6B, 3B & {acc} & {cost:.1f} & {cost / (k / n):.1f} & {rel:.1f}$\\times$")
     if suffix:
         H = load(C, harness_label)
@@ -258,8 +259,8 @@ for suffix, first_label, harness_label in [("", "base", "full"), ("640", "base64
         sim_c = sum(2 * 7.6 * (F[t]["input_tokens"] + F[t]["output_tokens"]) / 1000 + (0 if F[t]["score"]["correct"] else
                     2 * 3.0 * (H[t]["input_tokens"] + H[t]["output_tokens"]) / 1000) for t in common) / len(common)
         check("640: simulated cascade", f"All 640: cascade, simulated & {100 * sim_k / len(common):.1f}\\% & {sim_c:.1f} &")
-for m, label, tex_label in [("qwen7_lora", "base640", "Qwen2.5-Coder 7B + LoRA, single attempt (640 tasks)"),
-                            (L4, "ref", "Llama 4 Scout, single attempt + reference"),
+for m, label, tex_label in [("qwen7_lora", "base640", "Qwen 7B + LoRA, 1 attempt (640)"),
+                            (L4, "ref", "Llama 4 Scout, 1 attempt + reference"),
                             (L4, "full_pyparse", "Llama 4 Scout, full harness")]:
     d = load(m, label)
     k, n = correct(d)
@@ -293,5 +294,34 @@ cost = (sum(2 * 7.6 * (x["input_tokens"] + x["output_tokens"]) for x in F.values
         sum(2 * 3.0 * (S[t]["input_tokens"] + S[t]["output_tokens"]) for t in weak)) / len(F) / 1000
 check("weak-gate cascade", f"escalates {len(weak)} tasks,\nlets {slipped} wrong kernels through, and reaches "
                            f"{100 * acc:.1f}\\% at {cost:.1f} TFLOP")
+
+
+# ---------------------------------------------------------------- Real cascade: repairing the draft vs from scratch
+F, R, H = load("qwen7_lora", "base640"), load(C, "real_cascade640"), load(C, "full640")
+esc = [t for t in F if not F[t]["score"]["correct"]]
+def _mean(D, key):
+    return sum(D[t][key] for t in esc) / len(esc)
+tok_r = _mean(R, "input_tokens") + _mean(R, "output_tokens")
+tok_h = _mean(H, "input_tokens") + _mean(H, "output_tokens")
+check("repair vs scratch", f"on the {len(esc)} escalated tasks, fixing the\nrejected kernel took {_mean(R, 'turns'):.1f} "
+      f"turns and {tok_r / 1000:.1f}k tokens on average, against {_mean(H, 'turns'):.1f} turns and {tok_h / 1000:.1f}k "
+      f"tokens from scratch (about {2 * 3.0 * tok_r / 1000:.0f}\nagainst {2 * 3.0 * tok_h / 1000:.0f} TFLOP per "
+      f"escalated task), and solved one task fewer ({sum(R[t]['score']['correct'] for t in esc)} against "
+      f"{sum(H[t]['score']['correct'] for t in esc)})")
+
+# ---------------------------------------------------------------- Qwen 7B adapter: this study vs the previous one
+import json as _json
+_prev = Path(os.environ.get("Q2C_RESULTS", Path.home() / "Development/Github/qiskit-to-cudaq/results")) / "qwen7_lora_traducao.json"
+if _prev.exists():
+    a1 = {t["id"]: t["amostras"][0] for t in _json.load(open(_prev))["por_tarefa"]}
+    a2 = {k.split("/")[-1]: v for k, v in F.items()}
+    gained = [t for t in a1 if a2[t]["score"]["correct"] and not a1[t]["equivalente"]]
+    lost = [t for t in a1 if not a2[t]["score"]["correct"] and a1[t]["equivalente"]]
+    syn = sum(a1[t]["status"] == "erro_sintaxe" for t in gained)
+    longest = max(a2[t]["output_tokens"] for t in gained)
+    over = sum(v["output_tokens"] > 1024 for v in a2.values())
+    check("Qwen re-measure", f"The difference is {len(gained)} tasks gained and {len(lost)} lost")
+    check("Qwen re-measure syntax", f"{syn} of the gained tasks had failed with a syntax error before")
+    check("Qwen re-measure tokens", f"(under {100 * (longest // 100 + 1)} tokens; {over} of the 640 answers exceed 1024)")
 
 print(f"\n{sum(results)}/{len(results)} checked; mismatches: {len(results) - sum(results)}")

@@ -60,7 +60,7 @@ points = [
     ("Nemotron 4B + 4 examples", point("nemotron", "fewshot"), "single", (6, -10)),
     ("Cascade 2 + reference", point(C, "ref"), "single", (6, 2)),
     ("Cascade 2 (3B active) + harness", point(C, "full"), "harness", (7, -9)),
-    ("GLM-5.3 Flash (18B active) + harness", point("glm-53-flash", "full"), "harness", (0, 11)),
+    ("GLM-5.3 Flash (18B active) + harness", point("glm-53-flash", "full"), "harness", (8, -11)),
     ("Llama 4 Scout + reference", point("llama-4-scout-17b-16e-w4a16", "ref"), "single", (7, 4)),
     ("Llama 4 Scout (17B active) + harness", point("llama-4-scout-17b-16e-w4a16", "full_pyparse"), "harness", (7, -4)),
     ("Qwen 7B + harness", point("qwen7", "full"), "harness", (7, -4)),
@@ -74,7 +74,7 @@ style = {"single": (BLUE, "o", "Single attempt (fine-tuned or prompted)"),
          "cascade": (AQUA, "D", "Verifier-gated cascade")}
 
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9})
-fig, ax = plt.subplots(figsize=(7.0, 4.3), dpi=200)
+fig, ax = plt.subplots(figsize=(7.0, 4.8), dpi=200)
 fig.patch.set_facecolor(BACKGROUND)
 ax.set_facecolor(BACKGROUND)
 for cat, (color, marker, name) in style.items():
@@ -95,11 +95,12 @@ for side in ("top", "right"):
 for side in ("left", "bottom"):
     ax.spines[side].set_color(GRID)
 ax.tick_params(colors=TEXT2)
-ax.legend(loc="center left", bbox_to_anchor=(0.01, 0.42), frameon=False, fontsize=8, labelcolor=TEXT)
+# legend below the plot area, so it never covers the points
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=3, frameon=False, fontsize=8, labelcolor=TEXT)
 fig.tight_layout()
 targets = [ROOT / "results/fig_cost.pdf", ROOT / "results/fig_cost.png"]
 if os.environ.get("PAPER_DIR"):                       # optional copy next to the paper's LaTeX source
     targets.append(Path(os.environ["PAPER_DIR"]) / "fig_cost.pdf")
 for target in targets:
-    fig.savefig(target, facecolor=BACKGROUND)
+    fig.savefig(target, facecolor=BACKGROUND, bbox_inches="tight")
 print("ok:", [(p[0], round(p[1][0], 1), round(p[1][1], 1)) for p in points])
