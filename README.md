@@ -5,7 +5,8 @@ quantum programs from Qiskit to CUDA-Q with an exact, execution-based verifier. 
 fine-tuning?** Compare a mid-size model wrapped in a harness with a small model fine-tuned for the task: which is
 more accurate, and which costs less compute?
 
-Paper: *Harness or Fine-Tuning? Execution-Verified Agents for Qiskit-to-CUDA-Q Porting* (arXiv link to be added).
+Paper: *Harness or Fine-Tuning? Execution-Verified Agents for Qiskit-to-CUDA-Q Porting*,
+[arXiv:2612.04403](https://arxiv.org/abs/2612.04403).
 It builds on [qiskit-to-cudaq](https://github.com/anapaulaappel/qiskit-to-cudaq)
 ([arXiv:2611.29793](https://arxiv.org/abs/2611.29793)), which provides the tasks, the verifier protocol and the
 fine-tuned LoRA adapters used for comparison.
@@ -103,6 +104,20 @@ experiments/        run scripts (run_*.sh), analyses, the cost figure and the pa
 results/            cost table and figure
 tests/              plumbing tests with a fake model, protocol-text pins
 run.py              command-line entry point
+```
+
+## Citation
+
+```bibtex
+@misc{appel2026harness,
+  title         = {Harness or Fine-Tuning? Execution-Verified Agents for {Qiskit}-to-{CUDA-Q} Porting},
+  author        = {Appel, Ana Paula},
+  year          = {2026},
+  eprint        = {2612.04403},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2612.04403}
+}
 ```
 
 ## License
